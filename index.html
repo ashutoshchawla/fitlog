@@ -589,11 +589,32 @@ function rblock(b){
   if(b.t==='rows')return `<table class="rtb"><tr>${b.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${b.x.map(r=>`<tr>${r.map((c,i)=>`<td${i?'':' class="rl"'}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   return '';
 }
-function vRecipes(){
-  if(RCPerr)return '<div class="card"><div class="empty">Could not load recipes.json. Check it sits next to index.html.</div></div>';
-  if(!RCP){loadRecipes();return '<div class="card"><div class="empty">Loading recipes\u2026</div></div>';}
-  const R=RCP;
-  let h=`<div class="card"><h2>One CPB meal</h2>
+let rq='',rfil='';const openR={};
+const RFILS=['breakfast','lunch','dinner','snack','high-protein','vegetarian','vegan','low-carb','quick'];
+function rMatch(){
+  const L=(RCP&&RCP.library)||[],q=rq.toLowerCase().trim();
+  return L.map((r,i)=>[r,i]).filter(function(e){
+    const r=e[0];
+    if(rfil&&r.t.indexOf(rfil)<0)return false;
+    if(!q)return true;
+    return (r.n+' '+r.t.join(' ')+' '+r.i.join(' ')).toLowerCase().indexOf(q)>=0;
+  });
+}
+function rListHTML(){
+  const m=rMatch();
+  if(!m.length)return `<div class="card"><div class="empty">Nothing matches \u201c${esc(rq)}\u201d. Try an ingredient, such as chicken, oats or lentils.</div></div>`;
+  return m.map(function(e){
+    const r=e[0],i=e[1],on=!!openR[i];
+    return `<div class="card"><button class="racc" data-a="ropen" data-i="${i}"><span>${esc(r.n)}</span><span>${on?'\u25b2':'\u25bc'}</span></button>
+     <div class="sm mute">${r.m} min \u00b7 ${r.c} kcal \u00b7 ${r.p} g protein \u00b7 serves ${r.sv}</div>
+     ${on?`<div class="chips" style="margin:8px 0">${r.t.map(t=>`<span class="chip" style="padding:3px 9px;font-size:12px">${esc(t)}</span>`).join('')}</div>
+      <p class="rp">Ingredients</p><ul class="rul">${r.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+      <p class="rp">Method</p><ul class="rul">${r.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+      <button class="sec full" data-a="logLib" data-i="${i}">Log one serving \u2014 ${r.p} g protein, ${r.c} kcal</button>`:''}</div>`;
+  }).join('');
+}
+function cpbHTML(R){
+  let h=`<div class="card"><h2>My plan \u00b7 one CPB meal</h2>
    <div class="row"><div><span class="big">${R.meal.protein}</span> g<div class="sm mute">protein</div></div><div><span class="big">${R.meal.kcal}</span><div class="sm mute">kcal</div></div></div>
    <div class="hint" style="margin-top:8px">${esc(R.meal.parts)}. ${esc(R.intro)}</div></div>
   <div class="card"><h2>Three meals, same batch</h2>`;
@@ -601,11 +622,23 @@ function vRecipes(){
   h+=`<div class="hint">${esc(R.reheat)}</div></div>
   <div class="card"><h2>Flex weeks</h2><div class="hint">${esc(R.flexnote)}</div>`;
   R.flex.forEach(f=>{h+=`<div class="rmeal"><div class="between"><div><b>Week ${f.week}: ${esc(f.name)}</b><div class="sm mute">${esc(f.dates)} \u00b7 +${f.kcal} kcal, +${f.p} g protein${f.buy?' \u00b7 '+esc(f.buy):''}</div></div><button class="sec" data-a="logCPB" data-id="flex${f.week}">Log</button></div><p class="rp">Add: ${esc(f.add)}</p><div class="rul" style="padding:0;font-size:14px">${esc(f.how)}</div></div>`;});
-  h+=`<div class="hint">Protein added by each flex dish is an estimate, not from your recipe text \u2014 edit the entry after logging if you want it exact.</div></div>`;
+  h+=`<div class="hint">Protein added by each flex dish is an estimate, not from your recipe text.</div></div>`;
   R.sections.forEach(sec=>{
     const on=!!openSec[sec.id];
     h+=`<div class="card"><button class="racc" data-a="sec" data-id="${sec.id}"><span>${esc(sec.title)}</span><span>${on?'\u25b2':'\u25bc'}</span></button>${on?`${sec.sub?`<div class="hint">${esc(sec.sub)}</div>`:''}${sec.blocks.map(rblock).join('')}`:''}</div>`;
   });
+  return h;
+}
+function vRecipes(){
+  if(RCPerr)return '<div class="card"><div class="empty">Could not load recipes.json. Check it sits next to index.html.</div></div>';
+  if(!RCP){loadRecipes();return '<div class="card"><div class="empty">Loading recipes\u2026</div></div>';}
+  const L=RCP.library||[],m=rMatch();
+  let h=`<div class="card">
+   <input id="rsearch" placeholder="Search a recipe or an ingredient" value="${esc(rq)}" autocapitalize="off" autocorrect="off" autocomplete="off">
+   <div class="chips" style="margin-top:10px"><button class="chip ${rfil?'':'on'}" data-a="rfil" data-f="">All</button>${RFILS.map(f=>`<button class="chip ${rfil===f?'on':''}" data-a="rfil" data-f="${f}">${esc(f)}</button>`).join('')}</div>
+   <div class="hint" style="margin-bottom:0" id="rcount">${m.length} of ${L.length} recipes</div></div>
+   <div id="rlist">${rListHTML()}</div>`;
+  if(S.profile&&S.profile.showCPB&&RCP.cpb)h+=cpbHTML(RCP.cpb);
   return h;
 }
 
@@ -615,6 +648,9 @@ function settingsSheet(){
    <h3 style="margin-top:22px">Quick favourites</h3>${S.favs.length?`<div class="list">${S.favs.map(f=>`<div><span>${esc(f.name)} <span class="mute sm">${f.p||0} g · ${f.c||0} kcal</span></span><button class="ghost" data-a="delFav" data-id="${f.id}">✕</button></div>`).join('')}</div>`:'<div class="hint">Tick “Save as quick favourite” when logging a meal to add one.</div>'}
    <button class="sec full" style="margin-top:8px" data-a="addFood" data-n="">Teach the estimator a food</button>
    ${S.foods.length?`<div class="list" style="margin-top:8px">${S.foods.map((f,i)=>`<div><span>${esc(f.name)} <span class="mute sm">${f.p} g · ${f.c} kcal / serving</span></span><button class="ghost" data-a="delFood" data-i="${i}">✕</button></div>`).join('')}</div>`:''}
+   <h3 style="margin-top:22px">My own plan</h3>
+   <label class="chip" style="display:inline-block"><input type="checkbox" id="p-cpb" ${(S.profile&&S.profile.showCPB)?'checked':''} style="display:inline;width:auto;margin-right:6px">Show my CPB plan in Recipes</label>
+   <div class="hint">Off by default, so anyone else trying the app sees only the general recipes.</div>
    <h3 style="margin-top:22px">Local AI meal parser (optional)</h3>
    <div class="hint">Point this at a local LLM that speaks the OpenAI API — Ollama, LM Studio or a llama.cpp server. Your meal text goes only to that address. Leave it blank to use the built-in food database.</div>
    <label class="f">Endpoint (ending in /v1)<input id="ai-url" value="${esc((S.ai||{}).url||'')}" placeholder="https://my-mac.tailnet.ts.net/v1" autocapitalize="off" autocorrect="off"></label>
@@ -628,7 +664,7 @@ function settingsSheet(){
    <button class="ghost full" data-a="close" style="margin-top:6px">Close</button>`);
   bindProfileForm();
 }
-function saveProfile(){S.profile=readProfile(S.profile);if($('#ai-url'))S.ai={url:$('#ai-url').value.trim(),model:$('#ai-model').value.trim(),key:$('#ai-key').value.trim()};save();closeSheet();render();toast('Settings saved');}
+function saveProfile(){S.profile=readProfile(S.profile);if($('#p-cpb'))S.profile.showCPB=$('#p-cpb').checked;if($('#ai-url'))S.ai={url:$('#ai-url').value.trim(),model:$('#ai-model').value.trim(),key:$('#ai-key').value.trim()};save();closeSheet();render();toast('Settings saved');}
 async function shareOrDownload(name,text,type){
   const file=new File([text],name,{type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return true;}catch(e){if(e&&e.name==='AbortError')return false;}}
@@ -675,14 +711,21 @@ const A={
   bodySheet:()=>bodySheet(),saveBody:()=>saveBody(),delBody:el=>{S.body=S.body.filter(b=>b.id!==el.dataset.id);save();render();},
   range:el=>{chartRange=+el.dataset.r;render();},measKey:el=>{measKey=el.dataset.k;render();},toggleBand:()=>{showBand=!showBand;render();},
   sec:el=>{openSec[el.dataset.id]=!openSec[el.dataset.id];render();},
+  rfil:el=>{rfil=el.dataset.f;render();},
+  ropen:el=>{const i=el.dataset.i;openR[i]=!openR[i];const b=$('#rlist');if(b)b.innerHTML=rListHTML();},
+  logLib:el=>{
+    const r=RCP&&RCP.library&&RCP.library[+el.dataset.i];if(!r)return;
+    S.meals.push({id:uid(),date:todayStr(),slot:r.slot,text:r.n,p:r.p,c:r.c,pending:false});
+    save();toast(r.n+' logged \u2014 '+r.p+' g protein, '+r.c+' kcal');
+  },
   logCPB:el=>{
-    if(!RCP)return;const id=el.dataset.id;
-    let name,slot,p=RCP.meal.protein,c=RCP.meal.kcal;
+    if(!RCP||!RCP.cpb)return;const C=RCP.cpb,id=el.dataset.id;
+    let name,slot,p=C.meal.protein,c=C.meal.kcal;
     if(id.indexOf('flex')===0){
-      const f=RCP.flex.find(x=>'flex'+x.week===id);if(!f)return;
+      const f=C.flex.find(x=>'flex'+x.week===id);if(!f)return;
       name=/^CPB/i.test(f.name)?f.name:'CPB '+f.name;slot='Dinner';p+=f.p;c+=f.kcal;
     }else{
-      const m=RCP.daily.find(x=>x.id===id);if(!m)return;
+      const m=C.daily.find(x=>x.id===id);if(!m)return;
       name=/^CPB/i.test(m.name)?m.name:'CPB '+m.name;slot=m.slot;
     }
     S.meals.push({id:uid(),date:todayStr(),slot,text:name,p,c,pending:false});
@@ -718,7 +761,14 @@ const A={
   copyCoach:async()=>{const t=$('#coach-t');try{await navigator.clipboard.writeText(t.value);toast('Copied – paste it into your chat');}catch(e){t.select();document.execCommand('copy');toast('Copied');}}
 };
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a]');if(!el)return;if(el.tagName==='A')e.preventDefault();const f=A[el.dataset.a];if(f)f(el);});
-document.addEventListener('input',e=>{if(e.target.classList&&(e.target.classList.contains('e-p')||e.target.classList.contains('e-c')))syncEst();});
+document.addEventListener('input',e=>{
+  if(e.target.classList&&(e.target.classList.contains('e-p')||e.target.classList.contains('e-c')))syncEst();
+  if(e.target.id==='rsearch'){
+    rq=e.target.value;
+    const b=$('#rlist');if(b)b.innerHTML=rListHTML();
+    const c=$('#rcount');if(c)c.textContent=rMatch().length+' of '+(((RCP&&RCP.library)||[]).length)+' recipes';
+  }
+});
 document.addEventListener('change',e=>{if(e.target.id==='ex-pick'){exKey=e.target.value;render();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#ov'))render();});
 render();
