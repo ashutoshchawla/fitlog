@@ -650,13 +650,14 @@ function settingsSheet(){
    ${S.foods.length?`<div class="list" style="margin-top:8px">${S.foods.map((f,i)=>`<div><span>${esc(f.name)} <span class="mute sm">${f.p} g · ${f.c} kcal / serving</span></span><button class="ghost" data-a="delFood" data-i="${i}">✕</button></div>`).join('')}</div>`:''}
    <h3 style="margin-top:22px">My own plan</h3>
    <label class="chip" style="display:inline-block"><input type="checkbox" id="p-cpb" ${(S.profile&&S.profile.showCPB)?'checked':''} style="display:inline;width:auto;margin-right:6px">Show my CPB plan in Recipes</label>
-   <div class="hint">Off by default, so anyone else trying the app sees only the general recipes.</div>
+   <div class="hint">Saves the moment you tap it. Off by default, so anyone else trying the app sees only the general recipes.</div>
    <h3 style="margin-top:22px">Local AI meal parser (optional)</h3>
    <div class="hint">Point this at a local LLM that speaks the OpenAI API — Ollama, LM Studio or a llama.cpp server. Your meal text goes only to that address. Leave it blank to use the built-in food database.</div>
    <label class="f">Endpoint (ending in /v1)<input id="ai-url" value="${esc((S.ai||{}).url||'')}" placeholder="https://my-mac.tailnet.ts.net/v1" autocapitalize="off" autocorrect="off"></label>
    <div class="two"><label class="f">Model<input id="ai-model" value="${esc((S.ai||{}).model||'')}" placeholder="qwen2.5:7b" autocapitalize="off"></label><label class="f">Key (if needed)<input id="ai-key" type="password" value="${esc((S.ai||{}).key||'')}"></label></div>
    <button class="sec full" data-a="testAI">Test connection</button><div id="ai-res"></div>
    <div class="hint">Test uses the values above; press Save changes to keep them.</div>
+   <button class="full" data-a="saveProfile">Save changes</button>
    <h3 style="margin-top:22px">Your data</h3><div class="hint">Stored only on this device. Back up regularly – clearing Safari data or losing the phone erases it.${S.lastExport?` Last backup: ${S.lastExport.slice(0,10)}.`:''}</div>
    <button class="full" data-a="exportData">Back up (save/share file)</button>
    <button class="sec full" style="margin-top:8px" data-a="importSheet">Import / restore</button>
@@ -769,7 +770,10 @@ document.addEventListener('input',e=>{
     const c=$('#rcount');if(c)c.textContent=rMatch().length+' of '+(((RCP&&RCP.library)||[]).length)+' recipes';
   }
 });
-document.addEventListener('change',e=>{if(e.target.id==='ex-pick'){exKey=e.target.value;render();}});
+document.addEventListener('change',e=>{
+  if(e.target.id==='ex-pick'){exKey=e.target.value;render();}
+  if(e.target.id==='p-cpb'){S.profile.showCPB=e.target.checked;save();toast(e.target.checked?'CPB plan now shows in Recipes':'CPB plan hidden');}
+});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#ov'))render();});
 render();
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
