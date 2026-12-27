@@ -71,6 +71,15 @@ nav button.on{color:var(--acc)}
 .hint{font-size:13px;color:var(--mute);margin:4px 0 10px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 a{color:var(--acc)}
+.rp{margin:6px 0;font-size:14px}
+.rul{margin:6px 0;padding-left:20px;font-size:14px}.rul li{margin:3px 0}
+.rck{background:var(--band);border-radius:8px;padding:8px 10px;font-size:13px;margin:7px 0}.rck div{margin:2px 0}
+.rtb{width:100%;border-collapse:collapse;font-size:13px;margin:7px 0}
+.rtb th{text-align:left;color:var(--mute);font-weight:600;border-bottom:1px solid var(--line);padding:5px 4px}
+.rtb td{padding:5px 4px;border-bottom:1px solid var(--line)}.rtb .rl{font-weight:500}
+.racc{width:100%;background:transparent;color:var(--ink);display:flex;justify-content:space-between;align-items:center;padding:2px 0;font-size:15px;font-weight:600;text-align:left}
+.rmeal{border-top:1px solid var(--line);padding:10px 0}.rmeal:first-of-type{border-top:0}
+nav button{font-size:10px}
 </style>
 </head>
 <body>
@@ -317,7 +326,7 @@ function barChart(o){
 
 /* ============ UI shell ============ */
 let view='today',mealDate=todayStr(),chartRange=90,measKey=null,exKey=null,showBand=false;
-const TABS=[['today','🏠','Today'],['workout','🏋️','Workout'],['body','⚖️','Body'],['meals','🍽️','Meals'],['progress','📈','Progress']];
+const TABS=[['today','🏠','Today'],['workout','🏋️','Workout'],['body','⚖️','Body'],['meals','🍽️','Meals'],['progress','📈','Progress'],['recipes','🍳','Recipes']];
 function go(v){view=v;render();window.scrollTo(0,0);}
 function openSheet(html){closeSheet();const o=document.createElement('div');o.className='overlay';o.id='ov';o.innerHTML=`<div class="sheet">${html}</div>`;o.addEventListener('click',e=>{if(e.target===o)closeSheet();});$('#layer').appendChild(o);}
 function closeSheet(){const o=$('#ov');if(o)o.remove();}
@@ -327,7 +336,7 @@ function render(){
   $('#nav').innerHTML=TABS.map(t=>`<button class="${view===t[0]?'on':''}" data-a="go" data-v="${t[0]}"><span>${t[1]}</span>${t[2]}</button>`).join('');
   const d=new Date();$('#h-title').textContent=view==='today'?(S.profile.name?`Hi ${S.profile.name}`:'Today'):TABS.find(t=>t[0]===view)[2];
   $('#h-sub').textContent=d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
-  $('#app').innerHTML=({today:vToday,workout:vWorkout,body:vBody,meals:vMeals,progress:vProgress}[view])();
+  $('#app').innerHTML=({today:vToday,workout:vWorkout,body:vBody,meals:vMeals,progress:vProgress,recipes:vRecipes}[view])();
 }
 
 /* ============ onboarding / profile form ============ */
@@ -565,6 +574,41 @@ function coachSummary(){
   return s;
 }
 
+/* ============ RECIPES (static content from recipes.json; no change to saved data) ============ */
+let RCP=null,RCPerr=false;const openSec={};
+function loadRecipes(){
+  if(RCP||RCPerr)return;
+  fetch('recipes.json').then(r=>{if(!r.ok)throw 0;return r.json();})
+    .then(j=>{RCP=j;if(view==='recipes')render();})
+    .catch(()=>{RCPerr=true;if(view==='recipes')render();});
+}
+function rblock(b){
+  if(b.t==='p')return `<p class="rp"><b>${esc(b.x)}</b></p>`;
+  if(b.t==='ul')return `<ul class="rul">${b.x.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`;
+  if(b.t==='check')return `<div class="rck"><div><b>Looks right:</b> ${esc(b.ok)}</div><div><b>If not:</b> ${esc(b.no)}</div></div>`;
+  if(b.t==='rows')return `<table class="rtb"><tr>${b.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${b.x.map(r=>`<tr>${r.map((c,i)=>`<td${i?'':' class="rl"'}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
+  return '';
+}
+function vRecipes(){
+  if(RCPerr)return '<div class="card"><div class="empty">Could not load recipes.json. Check it sits next to index.html.</div></div>';
+  if(!RCP){loadRecipes();return '<div class="card"><div class="empty">Loading recipes\u2026</div></div>';}
+  const R=RCP;
+  let h=`<div class="card"><h2>One CPB meal</h2>
+   <div class="row"><div><span class="big">${R.meal.protein}</span> g<div class="sm mute">protein</div></div><div><span class="big">${R.meal.kcal}</span><div class="sm mute">kcal</div></div></div>
+   <div class="hint" style="margin-top:8px">${esc(R.meal.parts)}. ${esc(R.intro)}</div></div>
+  <div class="card"><h2>Three meals, same batch</h2>`;
+  R.daily.forEach(m=>{h+=`<div class="rmeal"><div class="between"><div><b>${esc(m.slot)}: ${esc(m.name)}</b> <span class="sm mute">${esc(m.time)}</span></div><button class="sec" data-a="logCPB" data-id="${m.id}">Log</button></div><ul class="rul">${m.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;});
+  h+=`<div class="hint">${esc(R.reheat)}</div></div>
+  <div class="card"><h2>Flex weeks</h2><div class="hint">${esc(R.flexnote)}</div>`;
+  R.flex.forEach(f=>{h+=`<div class="rmeal"><div class="between"><div><b>Week ${f.week}: ${esc(f.name)}</b><div class="sm mute">${esc(f.dates)} \u00b7 +${f.kcal} kcal, +${f.p} g protein${f.buy?' \u00b7 '+esc(f.buy):''}</div></div><button class="sec" data-a="logCPB" data-id="flex${f.week}">Log</button></div><p class="rp">Add: ${esc(f.add)}</p><div class="rul" style="padding:0;font-size:14px">${esc(f.how)}</div></div>`;});
+  h+=`<div class="hint">Protein added by each flex dish is an estimate, not from your recipe text \u2014 edit the entry after logging if you want it exact.</div></div>`;
+  R.sections.forEach(sec=>{
+    const on=!!openSec[sec.id];
+    h+=`<div class="card"><button class="racc" data-a="sec" data-id="${sec.id}"><span>${esc(sec.title)}</span><span>${on?'\u25b2':'\u25bc'}</span></button>${on?`${sec.sub?`<div class="hint">${esc(sec.sub)}</div>`:''}${sec.blocks.map(rblock).join('')}`:''}</div>`;
+  });
+  return h;
+}
+
 /* ============ SETTINGS / DATA ============ */
 function settingsSheet(){
   openSheet(`<h3>Settings</h3>${profileForm(S.profile,false)}<button class="full" data-a="saveProfile">Save changes</button>
@@ -630,6 +674,20 @@ const A={
   delWorkout:el=>{S.workouts=S.workouts.filter(w=>w.id!==el.dataset.id);save();render();},
   bodySheet:()=>bodySheet(),saveBody:()=>saveBody(),delBody:el=>{S.body=S.body.filter(b=>b.id!==el.dataset.id);save();render();},
   range:el=>{chartRange=+el.dataset.r;render();},measKey:el=>{measKey=el.dataset.k;render();},toggleBand:()=>{showBand=!showBand;render();},
+  sec:el=>{openSec[el.dataset.id]=!openSec[el.dataset.id];render();},
+  logCPB:el=>{
+    if(!RCP)return;const id=el.dataset.id;
+    let name,slot,p=RCP.meal.protein,c=RCP.meal.kcal;
+    if(id.indexOf('flex')===0){
+      const f=RCP.flex.find(x=>'flex'+x.week===id);if(!f)return;
+      name=/^CPB/i.test(f.name)?f.name:'CPB '+f.name;slot='Dinner';p+=f.p;c+=f.kcal;
+    }else{
+      const m=RCP.daily.find(x=>x.id===id);if(!m)return;
+      name=/^CPB/i.test(m.name)?m.name:'CPB '+m.name;slot=m.slot;
+    }
+    S.meals.push({id:uid(),date:todayStr(),slot,text:name,p,c,pending:false});
+    save();render();toast(name+' logged \u2014 '+p+' g protein, '+c+' kcal');
+  },
   mealSheet:()=>mealSheet(),mday:el=>{mealDate=addDays(mealDate,+el.dataset.d);render();},
   estimate:()=>runEstimate(),
   testAI:async()=>{
