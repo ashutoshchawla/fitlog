@@ -589,7 +589,7 @@ function rblock(b){
   if(b.t==='rows')return `<table class="rtb"><tr>${b.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr>${b.x.map(r=>`<tr>${r.map((c,i)=>`<td${i?'':' class="rl"'}>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
   return '';
 }
-let rq='',rfil='';const openR={};
+let rq='',rfil='',logDate=todayStr(),logSlot='';const openR={};
 const RFILS=['breakfast','lunch','dinner','snack','high-protein','vegetarian','vegan','low-carb','quick'];
 function rMatch(){
   const L=(RCP&&RCP.library)||[],q=rq.toLowerCase().trim();
@@ -610,7 +610,7 @@ function rListHTML(){
      ${on?`<div class="chips" style="margin:8px 0">${r.t.map(t=>`<span class="chip" style="padding:3px 9px;font-size:12px">${esc(t)}</span>`).join('')}</div>
       <p class="rp">Ingredients</p><ul class="rul">${r.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
       <p class="rp">Method</p><ul class="rul">${r.s.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
-      <button class="sec full" data-a="logLib" data-i="${i}">Log one serving \u2014 ${r.p} g protein, ${r.c} kcal</button>`:''}</div>`;
+      <button class="sec full" data-a="logLib" data-i="${i}">${logDate===todayStr()?'Log one serving':'Log to '+dayLabel(logDate)} \u2014 ${r.p} g protein, ${r.c} kcal</button>`:''}</div>`;
   }).join('');
 }
 function cpbHTML(R){
@@ -634,6 +634,11 @@ function vRecipes(){
   if(!RCP){loadRecipes();return '<div class="card"><div class="empty">Loading recipes\u2026</div></div>';}
   const L=RCP.library||[],m=rMatch();
   let h=`<div class="card">
+   <div class="row" style="margin-bottom:10px;align-items:flex-end">
+    <label class="f" style="margin:0;flex:1">Log to<input type="date" id="rdate" value="${logDate}" style="margin-top:4px"></label>
+    <label class="f" style="margin:0;flex:1">Meal<select id="rslot" style="margin-top:4px"><option value=""${logSlot?'':' selected'}>Recipe default</option>${SLOTS.map(x=>`<option${logSlot===x?' selected':''}>${x}</option>`).join('')}</select></label>
+   </div>
+   ${logDate!==todayStr()?`<div class="banner" style="margin-bottom:10px">Logging to <b>${dayLabel(logDate)}</b>, not today.</div>`:''}
    <input id="rsearch" placeholder="Search a recipe or an ingredient" value="${esc(rq)}" autocapitalize="off" autocorrect="off" autocomplete="off">
    <div class="chips" style="margin-top:10px"><button class="chip ${rfil?'':'on'}" data-a="rfil" data-f="">All</button>${RFILS.map(f=>`<button class="chip ${rfil===f?'on':''}" data-a="rfil" data-f="${f}">${esc(f)}</button>`).join('')}</div>
    <div class="hint" style="margin-bottom:0" id="rcount">${m.length} of ${L.length} recipes</div></div>
@@ -716,8 +721,8 @@ const A={
   ropen:el=>{const i=el.dataset.i;openR[i]=!openR[i];const b=$('#rlist');if(b)b.innerHTML=rListHTML();},
   logLib:el=>{
     const r=RCP&&RCP.library&&RCP.library[+el.dataset.i];if(!r)return;
-    S.meals.push({id:uid(),date:todayStr(),slot:r.slot,text:r.n,p:r.p,c:r.c,pending:false});
-    save();toast(r.n+' logged \u2014 '+r.p+' g protein, '+r.c+' kcal');
+    S.meals.push({id:uid(),date:logDate,slot:logSlot||r.slot,text:r.n,p:r.p,c:r.c,pending:false});
+    save();mealDate=logDate;toast(r.n+' \u2192 '+dayLabel(logDate)+', '+(logSlot||r.slot).toLowerCase()+' \u00b7 '+r.p+' g protein');
   },
   logCPB:el=>{
     if(!RCP||!RCP.cpb)return;const C=RCP.cpb,id=el.dataset.id;
@@ -729,8 +734,8 @@ const A={
       const m=C.daily.find(x=>x.id===id);if(!m)return;
       name=/^CPB/i.test(m.name)?m.name:'CPB '+m.name;slot=m.slot;
     }
-    S.meals.push({id:uid(),date:todayStr(),slot,text:name,p,c,pending:false});
-    save();render();toast(name+' logged \u2014 '+p+' g protein, '+c+' kcal');
+    S.meals.push({id:uid(),date:logDate,slot:logSlot||slot,text:name,p,c,pending:false});
+    save();mealDate=logDate;render();toast(name+' \u2192 '+dayLabel(logDate)+' \u00b7 '+p+' g protein');
   },
   mealSheet:()=>mealSheet(),mday:el=>{mealDate=addDays(mealDate,+el.dataset.d);render();},
   estimate:()=>runEstimate(),
@@ -772,6 +777,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   if(e.target.id==='ex-pick'){exKey=e.target.value;render();}
+  if(e.target.id==='rdate'){logDate=e.target.value||todayStr();render();}
+  if(e.target.id==='rslot'){logSlot=e.target.value;}
   if(e.target.id==='p-cpb'){S.profile.showCPB=e.target.checked;save();toast(e.target.checked?'CPB plan now shows in Recipes':'CPB plan hidden');}
 });
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#ov'))render();});
